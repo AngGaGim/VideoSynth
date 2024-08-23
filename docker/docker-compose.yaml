@@ -1,0 +1,138 @@
+x-shared-env: &shared-env
+  SECRET_KEY: sk-9f73s3ljTXVcMT3Blb3ljTqtsKiGHXVcMT3BlbkFJLK7U
+  OPENAI_API_KEY: sk-FRYeU0UEkjlMiTb28cE5441c65254f5cB22c7cAd0d4a7c9c
+  OPENAI_API_BASE_URL: https://oneapi.moonlit.art/v1
+  CONSOLE_API_URL: ''
+  DB_USERNAME: postgres
+  DB_PASSWORD: moonlit123456
+  DB_HOST: rag-base-db
+  DB_PORT: 5432
+  DB_DATABASE: moonlit
+  REDIS_HOST: rag-base-redis
+  REDIS_PORT: 6379
+  REDIS_USERNAME: ''
+  REDIS_PASSWORD: moonlit123456
+  REDIS_USE_SSL: 'false'
+  REDIS_DB: 0
+  # The configurations of celery broker.
+  # Use redis as the broker, and redis db 1 for celery broker.
+  CELERY_BROKER_URL: redis://:moonlit123456@rag-base-redis:6379/1
+  CONSOLE_CORS_ALLOW_ORIGINS: '*'
+  MAIL_TYPE: ''
+  MAIL_DEFAULT_SEND_FROM: ''
+  RESEND_API_KEY: ''
+  RESEND_API_URL: ''
+  SMTP_SERVER: smtp.gmail.com
+  SMTP_PORT: 587
+  SMTP_USERNAME: 123
+  SMTP_PASSWORD: abc
+  SMTP_USE_TLS: false
+  DEBUG: false
+  SQLALCHEMY_ECHO: false
+  LOG_FILE: ''
+  MIGRATION_ENABLED: true
+  # minio config
+  MINIO_URL: rag-base-minio
+  MINIO_PORT: 9000
+  MINIO_CONSOLE_PORT: 9001
+  MINIO_USER: moonlit
+  MINIO_PASSWORD: moonlit123456
+  MINIO_SSL: false
+  MINIO_PUBLIC_URL_PREFIX: /oss
+  #
+  TZ: "Asia/Shanghai"
+
+services:
+  rag-base-api:
+    image: rag-base:v0.1.0
+    container_name: rag-base-api
+    restart: always
+    environment:
+      MODE: api
+      <<: *shared-env
+    depends_on:
+      - rag-base-db
+      - rag-base-minio
+      - rag-base-redis
+    networks:
+      - rag-base-default
+
+  rag-base-worker:
+    image: rag-base:v0.1.0
+    container_name: rag-base-worker
+    restart: always
+    environment:
+      MODE: worker
+      <<: *shared-env
+    depends_on:
+      - rag-base-db
+      - rag-base-minio
+      - rag-base-redis
+    networks:
+      - rag-base-default
+
+  rag-base-db:
+    image: postgres:15-alpine
+    container_name: rag-base-db
+    restart: always
+    environment:
+      PGUSER: postgres
+      POSTGRES_PASSWORD: moonlit123456
+      POSTGRES_DB: moonlit
+      TZ: "Asia/Shanghai"
+    volumes:
+      - ./volumes/db/data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD", "pg_isready" ]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    networks:
+      - rag-base-default
+
+  rag-base-minio:
+    image: quay.io/minio/minio:RELEASE.2023-12-20T01-00-02Z
+    container_name: rag-base-minio
+    command: server --console-address ":9001" /data
+    environment:
+      MINIO_ROOT_USER: moonlit
+      MINIO_ROOT_PASSWORD: moonlit123456
+      TZ: "Asia/Shanghai"
+    volumes:
+      - ./volumes/minio:/data
+    restart: always
+    networks:
+      - rag-base-default
+
+  rag-base-redis:
+    image: redis:6-alpine
+    container_name: rag-base-redis
+    restart: always
+    volumes:
+      - ./volumes/redis/data:/data
+    environment:
+      TZ: "Asia/Shanghai"
+    command: redis-server --requirepass moonlit123456
+    networks:
+      - rag-base-default
+
+  rag-base-nginx:
+    image: nginx:1.22.1
+    container_name: rag-base-nginx
+    restart: always
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/proxy.conf:/etc/nginx/proxy.conf
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    environment:
+      TZ: "Asia/Shanghai"
+    depends_on:
+      - rag-base-api
+    ports:
+      - "16000:80"
+    networks:
+      - rag-base-default
+
+networks:
+  rag-base-default:
+    driver: bridge

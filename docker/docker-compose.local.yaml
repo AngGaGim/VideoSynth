@@ -1,0 +1,56 @@
+version: '3'
+services:
+
+  rag-base-db:
+    image: postgres:15-alpine
+    container_name: rag-base-db
+    restart: always
+    environment:
+      PGUSER: postgres
+      POSTGRES_PASSWORD: moonlit123456
+      POSTGRES_DB: moonlit
+      TZ: "Asia/Shanghai"
+    volumes:
+      - ./volumes/db/data:/var/lib/postgresql/data
+    ports:
+      - "16432:5432"
+    healthcheck:
+      test: [ "CMD", "pg_isready" ]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    networks:
+      - rag-base-default
+
+  rag-base-redis:
+    image: redis:6-alpine
+    container_name: rag-base-redis
+    restart: always
+    volumes:
+      - ./volumes/redis/data:/data
+    command: redis-server --requirepass moonlit123456
+    ports:
+      - "16079:6379"
+    networks:
+      - rag-base-default
+
+  rag-base-minio:
+    image: quay.io/minio/minio:RELEASE.2023-12-20T01-00-02Z
+    container_name: rag-base-minio
+    command: server --console-address ":9001" /data
+    ports:
+      - "16100:9000"
+      - "16101:9001"
+    environment:
+      - MINIO_ROOT_USER=moonlit
+      - MINIO_ROOT_PASSWORD=moonlit123456
+      - TZ="Asia/Shanghai"
+    volumes:
+      - ./volumes/minio:/data
+    restart: always
+    networks:
+      - rag-base-default
+
+networks:
+  rag-base-default:
+    driver: bridge

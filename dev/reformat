@@ -1,0 +1,22 @@
+#!/bin/bash
+
+set -e  # Exit immediately if a command exits with a non-zero status
+set -x  # Print commands and their arguments as they are executed
+
+# Function to install a Python package if not already installed
+install_if_not_exists() {
+    local package=$1
+    local command_name=$2
+    if ! command -v "$command_name" &> /dev/null; then
+        echo "Installing $package ..."
+        pip install "$package"
+    fi
+}
+
+# Install and run ruff linter
+install_if_not_exists "ruff" "ruff"
+ruff check --fix .
+
+# Install and run dotenv-linter
+install_if_not_exists "dotenv-linter" "dotenv-linter"
+dotenv-linter .env.example
