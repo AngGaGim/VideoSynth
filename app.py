@@ -1,5 +1,6 @@
 import os
-
+from dotenv import load_dotenv
+load_dotenv()
 if not os.environ.get("DEBUG") or os.environ.get("DEBUG").lower() != 'true':
     from gevent import monkey
 
@@ -35,8 +36,6 @@ from extensions import (
 from extensions.ext_database import db
 from extensions.ext_login import login_manager
 
-from models import api
-from models.pipline import downloader
 # 导入表配置
 
 # DO NOT REMOVE ABOVE
@@ -126,14 +125,19 @@ def unauthorized_handler():
 
 # register blueprint routers
 def register_blueprints(app):
-    from controllers.console import bp as console_app_bp
     from controllers.pipline import bp as pipline_app_bp
+    from controllers import bp as generate_bp
     CORS(pipline_app_bp,
          allow_headers=['Content-Type', 'Authorization', 'X-App-Code'],
          methods=['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'PATCH']
          )
     app.register_blueprint(pipline_app_bp)
 
+    CORS(generate_bp,
+         allow_headers=['Content-Type', 'Authorization', 'X-App-Code'],
+         methods=['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'PATCH']
+         )
+    app.register_blueprint(generate_bp)
 
 # create app
 # app = create_app()
@@ -167,6 +171,7 @@ initialize_extensions(app)
 celery = app.extensions["celery"]
 register_blueprints(app)
 
+
 if app.config['TESTING']:
     print("App is running in TESTING mode")
 
@@ -186,6 +191,7 @@ def after_request(response):
 # def start_task():
 #     crawl_schedule_task.delay({})
 #     return 'Task started!'
+
 
 
 

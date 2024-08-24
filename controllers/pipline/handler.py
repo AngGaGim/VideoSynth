@@ -3,7 +3,7 @@ from datetime import datetime
 
 from flask import jsonify
 from flask_restful import Resource, reqparse
-from schedule.handler_task import handler_schedule_task
+from schedule.handler_task import clipper_schedule_task,describe_schedule_task
 from controllers.pipline import api
 from core.errors.pipline.handler_error import HandlerRequestError
 from services.pipline.handler_service import HandlerService
@@ -30,18 +30,21 @@ class HandlerApi(Resource):
         mode = "random" if len(mode) == 0 else mode
         param_db = {
             "duration": duration,
-            "mode": mode,
-            "error": "",
+            "mode": mode if len(mode)!=0 else 'random',
             "path": "",
+            "description":"",
             # "start_time": time.time(),
             "created_at": datetime.now(),
-            "status": ""
+            "error": "",
+            "status": "start"
         }
         try:
-            handler_schedule_task.delay()
+            # 剪辑
+            clipper_schedule_task.delay(param_db)
+            # 生成描述
+            describe_schedule_task.delay()
         except HandlerRequestError as e:
             # HandlerService.write_create_history()
-
             raise HandlerRequestError(str(e.description))
         except Exception as e:
             raise HandlerRequestError(str(e))

@@ -1,5 +1,7 @@
 import logging
 import os
+import time
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -23,14 +25,21 @@ class DownloaderService:
         logger.info('Initializing DownloaderService')
         self.keyword = keyword
         self.param_db = param_db
-
+        self.num = 0  # 下载数
 
     def run(self):
         keyword_list = self.get_keyword_list()
+        self.param_db['related_keyword'] = ",".join(keyword_list)  # 更新衍生关键词
+        self.param_db['source_url'] = video_download_url  # 更新视频源
+        self.param_db['status'] = 'start'  # 更新任务状态
         logger.info(keyword_list)
-        for keyword in keyword_list[:2]:
-            logger.info(f"正在爬取: {keyword}")
-            DownloaderService.download_videos(keyword)
+        # for keyword in keyword_list[:2]:
+        #     logger.info(f"正在爬取: {keyword}")
+        self.download_videos(self.keyword)
+        self.param_db['status'] = 'end'
+        self.param_db['video_numbers'] = self.num
+
+        DownloaderService.write_create_history(self.param_db)
 
     @staticmethod
     def get_urls(keyword):
@@ -80,13 +89,13 @@ class DownloaderService:
     def _get_downloaded_videos(download_path: str) -> list:
         return list(set([file for r, _, files in os.walk(download_path) for file in files]))
 
-    @staticmethod
-    def download_videos(keyword):
+    def download_videos(self, keyword):
         current_file = Path(__file__)
         project_root = current_file.parents[2]
         download_path = os.path.join(project_root, f'data/unclipped/{keyword}')
         os.makedirs(download_path, exist_ok=True)
         urls = DownloaderService.get_urls(keyword)
+
         logger.info(f"获取url：{len(urls)}条")
 
         downloaded_videos_list = DownloaderService._get_downloaded_videos(download_path)
@@ -104,12 +113,20 @@ class DownloaderService:
                     if chunk:
                         f.write(chunk)
                         progress_bar.update(len(chunk))
+                self.num += 1
 
     @staticmethod
     def write_create_history(param_db: dict):
         downloader = DownloaderModel(
             keyword=param_db.get('keyword'),
-            created_at=param_db.get('created_at')
+            related_keyword=param_db.get('related_keyword'),
+            source_url=param_db.get('source_url'),
+            video_numbers=param_db.get('video_numbers'),
+            status=param_db.get('status'),
+            cost_time=round(time.time() - param_db.get('start_time'), 2),
+            created_at=param_db.get('created_at'),
+            error=param_db.get('error'),
+            updated_at=datetime.now()
         )
         db.session.add(downloader)
         db.session.commit()

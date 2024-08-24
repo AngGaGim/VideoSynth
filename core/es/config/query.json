@@ -1,0 +1,23 @@
+{
+    "query": {
+        "script_score": {
+            "query": {
+                "bool":{
+                    "must_not":{
+                        "ids":{
+                            "values":[]
+                        }
+                    }
+                }
+                      },
+            "script": {
+                "source": "cosineSimilarity(params.query_vector, 'vector_field') + 1.0",
+                "params": {"query_vector": ""}
+            }
+        }
+    },
+    "size": 1,
+    "sort": [
+        {"_score": {"order": "desc"}}
+    ]
+}

@@ -27,7 +27,9 @@ def init_app(app: Flask) -> Celery:
     app.extensions["celery"] = celery_app
 
     imports = [
-        'schedule.crawl_task'
+        'schedule.crawl_task',
+        'schedule.generator_task',
+        'schedule.handler_task'
     ]
 
     beat_schedule = {
@@ -35,6 +37,26 @@ def init_app(app: Flask) -> Celery:
             'task': 'schedule.crawl_task.crawl_schedule_task',
             'schedule': timedelta(seconds=1),
         },
+        'generator_task1': {
+            'task': 'schedule.generator_task.match_video_schedule_task',
+            'schedule': timedelta(seconds=1),
+        },
+        'generator_task2': {
+            'task': 'schedule.generator_task.tts_schedule_task',
+            'schedule': timedelta(seconds=1),
+        },
+        'generator_task3': {
+            'task': 'schedule.generator_task.generate_video_schedule_task',
+            'schedule': timedelta(seconds=1),
+        },
+        'handler_task1': {
+            'task': 'schedule.handler_task.clipper_schedule_task',
+            'schedule': timedelta(seconds=1),
+        },
+        'handler_task2': {
+            'task': 'schedule.handler_task.describe_schedule_task',
+            'schedule': timedelta(seconds=1),
+        }
     }
     celery_app.conf.update(
         beat_schedule=beat_schedule,

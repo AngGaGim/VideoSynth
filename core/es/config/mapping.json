@@ -1,0 +1,16 @@
+{
+    "mappings": {
+        "properties": {
+            "vector_field": {
+                "type": "dense_vector",
+                "dims": 1536
+            },
+            "path": {
+                "type": "keyword"
+            },
+            "description": {
+                "type": "text"
+            }
+        }
+    }
+}

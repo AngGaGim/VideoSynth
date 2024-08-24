@@ -1,19 +1,67 @@
-import app
 import logging
 from extensions.ext_database import db
-import datetime
-from services.pipline.downloader_service import  DownloaderService
+import app
+from services.pipline.handler_service import HandlerService
+from services.pipline.description_service import DescribeService
+from models.pipline.handler import HandlerModel
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
 
-@app.celery.task(queue='crawl')
-def handler_schedule_task(param_db):
+@app.celery.task(queue='handler')
+def clipper_schedule_task(param_db):
     logger.info('handler_schedule_task started')
 
-    service=DownloaderService("warehouse",param_db)
+    service = HandlerService(param_db)
     service.run()
+    param_db_list=service.param_db_list
+    records = []
+    for param_db in param_db_list:
+        record = HandlerModel(
+            duration=param_db['duration'],
+            mode=param_db['mode'],
+            path=param_db['path'],
+            description=param_db['description'],
+            # clip_cost_time=param_db['clip_cost_time'],
+            created_at=param_db['created_at'],
+            # updated_at=param_db['updated_at'],
+            status=param_db['status'],
+            error=param_db['error']
 
-    logger.info("crawl schedule task finished")
+        )
+        records.append(record)
+    db.session.bulk_save_objects(records)
+    db.session.commit()
+    logger.info("clipper schedule task finished")
 
+
+@app.celery.task(queue='handler')
+def describe_schedule_task():
+    from services.storage.es_service import ESService
+    from core.utils.api_utils import cogvlm_api_call, qwen2_api_call, text_to_vector
+    logger.info('describe_schedule_task started')
+
+    # 获取数据库下状态为clipped的文件
+    records = db.session.query(HandlerModel).filter_by(status='clipped').all()
+    clipped_files=[ record.path for record in records]
+    service = DescribeService()
+    description_dict=service.run(clipped_files)
+    for record in records:
+        record.description=description_dict[record.path]['zh_description']
+        record.status=description_dict[record.path]['status']
+    db.session.commit()
+    logger.info("describe schedule task :成功写入handler记录")
+
+    # 写入es中
+    es=ESService()
+    index=0
+    for key,value in description_dict.items():
+        en_description=value['en_description']
+        zh_description=value['zh_description']
+        vector=text_to_vector(zh_description)
+        es.write_data(index,{'en_description':en_description,'vector_field':vector,
+                             'path':key,'zh_description':zh_description})
+        index+=1
+
+    logger.info("describe schedule task finished")
