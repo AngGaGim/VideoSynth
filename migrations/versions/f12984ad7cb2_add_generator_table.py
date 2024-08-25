@@ -33,13 +33,14 @@ def upgrade():
     )
     op.create_table('generator',
     sa.Column('id', models.StringUUID(), server_default=sa.text('uuid_generate_v4()'), nullable=False),
-    sa.Column('zh_matches', sa.JSON(), nullable=True),
-    sa.Column('en_matches', sa.JSON(), nullable=True),
-    sa.Column('video_path', sa.String(length=255), nullable=True),
-    sa.Column('created_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False, comment='创建时间'),
-    sa.Column('updated_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False, comment='更新时间'),
+    sa.Column('task_id', sa.Text(), nullable=False),
+    sa.Column('number', sa.Integer(), nullable=False),
+    sa.Column('sub_text', sa.Text(),nullable=True),
+    sa.Column('match_file', sa.Text(),nullable=True),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False),
+    sa.Column('status', sa.String(length=16), nullable=True),
     sa.Column('error', sa.Text(), nullable=True),
-    sa.Column('status', sa.String(length=16), nullable=False),
     sa.PrimaryKeyConstraint('id', name='generator_pkey')
     )
     op.create_table('handler',

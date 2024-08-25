@@ -20,7 +20,7 @@ logger.setLevel(logging.DEBUG)
 class HandlerService:
     def __init__(self, param_db):
 
-        self.param_db_list = []
+        # self.param_db_list = []
         self.duration = param_db['duration']
         self.mode = param_db['mode']
 
@@ -45,7 +45,7 @@ class HandlerService:
 
         logging.info(f"unclipped video numbers: {len(unclipped_video_list)}")
 
-        for video_path in unclipped_video_list[:2]:
+        for video_path in unclipped_video_list:
             param_db = {"duration": self.duration, "mode": self.mode, "path": "", "description": "",
                         "created_at": datetime.now(), "error": "", "status": "start"}
 
@@ -82,25 +82,24 @@ class HandlerService:
                 param_db['status'] = 'error'
                 param_db['error'] = str(e.args)
 
-
-            self.param_db_list.append(param_db)
+            HandlerService.write_create_history(param_db)
+            # self.param_db_list.append(param_db)
 
     @staticmethod
-    def write_create_history(param_db_list: list):
-        records = []
-        for param_db in param_db_list:
-            record = HandlerModel(
-                duration=param_db['duration'],
-                mode=param_db['mode'],
-                path=param_db['path'],
-                description=param_db['description'],
-                # clip_cost_time=param_db['clip_cost_time'],
-                created_at=param_db['created_at'],
-                # updated_at=param_db['updated_at'],
-                status=param_db['status'],
-                error=param_db['error']
+    def write_create_history(param_db: dict):
 
-            )
-            records.append(record)
-        db.session.bulk_save_objects(records)
+        record = HandlerModel(
+            duration=param_db['duration'],
+            mode=param_db['mode'],
+            path=param_db['path'],
+            description=param_db['description'],
+            # clip_cost_time=param_db['clip_cost_time'],
+            created_at=param_db['created_at'],
+            # updated_at=param_db['updated_at'],
+            status=param_db['status'],
+            error=param_db['error']
+
+        )
+
+        db.session.add(record)
         db.session.commit()

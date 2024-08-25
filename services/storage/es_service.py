@@ -8,10 +8,12 @@ import logging
 
 logger=logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
-
+#
 host=os.getenv('ES_HOST')
 port=int(os.getenv('ES_PORT'))
 
+# host='127.0.0.1'
+# port=9200
 
 mapping={
     "mappings": {
@@ -56,6 +58,7 @@ class ESService():
 
     def search(self,query):
         result=self.client.search(index=self.index_name,body=query)
+
         return result['hits']['hits'][0]
 
 
@@ -63,6 +66,8 @@ class ESService():
 #     es=ESService()
 #     all_indexes = [index for index in es.client.indices.get_alias().keys() if not index.startswith('.')]
 #     print(all_indexes)
+#     result=es.search(query={"query": {"match_all": {}}})
+#     print(result)
 # # 删除索引
 #     es.client.indices.delete(index='video_index')
 #     all_indexes = [index for index in es.client.indices.get_alias().keys() if not index.startswith('.')]

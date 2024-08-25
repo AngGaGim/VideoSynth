@@ -6,15 +6,16 @@ class GeneratorModel(db.Model):
     __table_args__ = (
         db.PrimaryKeyConstraint('id', name='generator_pkey'),
     )
-    # 任务id
     id = db.Column(StringUUID, server_default=db.text('uuid_generate_v4()'))
-    # 匹配结果
-    zh_matches = db.Column(db.JSON, nullable=True)
-    en_matches = db.Column(db.JSON, nullable=True)
+    # task_id
+    task_id = db.Column(StringUUID, nullable=False)
+    number = db.Column(db.Integer, nullable=False)
+    # 分句
+    sub_text=db.Column(db.Text, nullable=True)
+    # 匹配文件
+    match_file=db.Column(db.Text, nullable=True)
 
-    # 生成路径
-    video_path=db.Column(db.String(255), nullable=True)
-
+    # 创建时间
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.text('CURRENT_TIMESTAMP(0)'),comment='创建时间')
     updated_at = db.Column(db.DateTime, nullable=False, server_default=db.text('CURRENT_TIMESTAMP(0)'),comment='更新时间')
     error = db.Column(db.Text, nullable=True)

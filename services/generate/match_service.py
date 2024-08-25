@@ -37,33 +37,41 @@ query = {
 class MatchService:
 
     @staticmethod
-    def match(input_text_list,lang):
-        matches = {}
+    def match(input_text_list,param_db):
         es = ESService()
+
         for idx, text in enumerate(input_text_list):
             # 转换
             vector = text_to_vector(text)
             query['query']['script_score']['script']['params']['query_vector'] = vector
-            result = es.search(query)
-            query['query']['script_score']['query']['bool']['must_not']['ids']['values'].append(result['_id'])
             # 相似度匹配
-            logger.info(query['query']['script_score']['query']['bool']['must_not']['ids']['values'])
-            matches[str(idx + 1)] = {'path': result['_source']['path'], 'description': text}
-            logger.info(matches[str(idx + 1)])
+            result = es.search(query)
+            # id去重
+            query['query']['script_score']['query']['bool']['must_not']['ids']['values'].append(result['_id'])
+            # 数据库更新
+            param_db['number']=idx+1
+            param_db['sub_text']=text
+            param_db['match_file']=result['_source']['path']
+            param_db['created_at']=datetime.now()
+            param_db['status']="matched"
+            MatchService.write_create_history(param_db)
+
         query['query']['script_score']['query']['bool']['must_not']['ids']['values'] = []
-        return matches
+
+
 
     @staticmethod
     def write_create_history(param_db: dict):
         generator = GeneratorModel(
-            zh_matches=param_db.get('zh_matches'),
-            en_matches=param_db.get('en_matches'),
-            error=param_db.get('error'),
+            task_id=param_db.get('task_id'),
+            number=param_db.get('number'),
+            sub_text=param_db.get('sub_text'),
+            match_file=param_db.get('match_file'),
             status=param_db.get('status'),
             created_at=param_db.get('create_at'),
-            updated_at=datetime.now()
+            updated_at=datetime.now(),
+            error=param_db.get('error'),
         )
         db.session.add(generator)
         db.session.commit()
 
-        return generator.id

@@ -8,20 +8,8 @@ logger.setLevel(logging.DEBUG)
 
 
 @app.celery.task(queue='crawl')
-def crawl_schedule_task(param_db, keyword):
+def crawl_schedule_task(keyword):
     logger.info('Crawling schedule task')
-
-    # record = DownloaderModel(
-    #     keyword=param_db.get('keyword'),
-    #     created_at=param_db.get('created_at')
-    # )
-
-    # records=[record,record]
-    # db.session.bulk_save_objects(records)
-    # db.session.add(downloader)
-    # db.session.commit()
-
-    service = DownloaderService(keyword, param_db)
+    service = DownloaderService(keyword)
     service.run()
-
     logger.info("crawl schedule task finished")

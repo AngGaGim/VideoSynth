@@ -1,9 +1,9 @@
 import logging
-from extensions.ext_database import db
+
 import app
-from services.pipline.handler_service import HandlerService
-from services.pipline.description_service import DescribeService
+from extensions.ext_database import db
 from models.pipline.handler import HandlerModel
+from services.pipline.handler_service import HandlerService
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -15,24 +15,24 @@ def clipper_schedule_task(param_db):
 
     service = HandlerService(param_db)
     service.run()
-    param_db_list=service.param_db_list
-    records = []
-    for param_db in param_db_list:
-        record = HandlerModel(
-            duration=param_db['duration'],
-            mode=param_db['mode'],
-            path=param_db['path'],
-            description=param_db['description'],
-            # clip_cost_time=param_db['clip_cost_time'],
-            created_at=param_db['created_at'],
-            # updated_at=param_db['updated_at'],
-            status=param_db['status'],
-            error=param_db['error']
-
-        )
-        records.append(record)
-    db.session.bulk_save_objects(records)
-    db.session.commit()
+    # param_db_list=service.param_db_list
+    # records = []
+    # for param_db in param_db_list:
+    #     record = HandlerModel(
+    #         duration=param_db['duration'],
+    #         mode=param_db['mode'],
+    #         path=param_db['path'],
+    #         description=param_db['description'],
+    #         # clip_cost_time=param_db['clip_cost_time'],
+    #         created_at=param_db['created_at'],
+    #         # updated_at=param_db['updated_at'],
+    #         status=param_db['status'],
+    #         error=param_db['error']
+    #
+    #     )
+    #     records.append(record)
+    # db.session.bulk_save_objects(records)
+    # db.session.commit()
     logger.info("clipper schedule task finished")
 
 
@@ -44,24 +44,30 @@ def describe_schedule_task():
 
     # 获取数据库下状态为clipped的文件
     records = db.session.query(HandlerModel).filter_by(status='clipped').all()
-    clipped_files=[ record.path for record in records]
-    service = DescribeService()
-    description_dict=service.run(clipped_files)
+    description_dict = {}
     for record in records:
-        record.description=description_dict[record.path]['zh_description']
-        record.status=description_dict[record.path]['status']
-    db.session.commit()
+        clipped_file = record.path
+        en_description = cogvlm_api_call(clipped_file)
+        zh_description = qwen2_api_call(en_description, "将英文翻译成中文")
+        status = 'described'
+        description_dict[clipped_file] = {'en_description': en_description, 'status': status,
+                                          'zh_description': zh_description}
+        record.description = zh_description
+        record.status = status
+        logger.info(f"{clipped_file},{zh_description}")
+        db.session.commit()
+
     logger.info("describe schedule task :成功写入handler记录")
 
     # 写入es中
-    es=ESService()
-    index=0
-    for key,value in description_dict.items():
-        en_description=value['en_description']
-        zh_description=value['zh_description']
-        vector=text_to_vector(zh_description)
-        es.write_data(index,{'en_description':en_description,'vector_field':vector,
-                             'path':key,'zh_description':zh_description})
-        index+=1
+    es = ESService()
+    index = 0
+    for key, value in description_dict.items():
+        en_description = value['en_description']
+        zh_description = value['zh_description']
+        vector = text_to_vector(zh_description)
+        es.write_data(index, {'en_description': en_description, 'vector_field': vector,
+                              'path': key, 'zh_description': zh_description})
+        index += 1
 
     logger.info("describe schedule task finished")

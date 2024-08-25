@@ -11,9 +11,9 @@ from tqdm import tqdm
 from extensions.ext_database import db
 from models.pipline.downloader import DownloaderModel
 
-video_download_url = os.getenv('DOWNLOADER_URL')
+video_download_url = os.getenv('DOWNLOADER_API_URL')
 api_key = os.getenv('DOWNLOADER_API_KEY')
-generate_keyword_url = os.getenv('GENERATE_KEYWORD_URL')
+generate_keyword_url = os.getenv('GENERATE_KEYWORD_API_URL')
 generate_keyword_api_key = os.getenv('GENERATE_KEYWORD_API_KEY')
 
 logger = logging.getLogger(__name__)
@@ -21,10 +21,21 @@ logger.setLevel(logging.DEBUG)
 
 
 class DownloaderService:
-    def __init__(self, keyword, param_db):
+    def __init__(self, keyword):
         logger.info('Initializing DownloaderService')
         self.keyword = keyword
-        self.param_db = param_db
+        self.param_db = {
+            'keyword':keyword,
+            "related_keyword":"",
+            "source_url":"",
+            "video_numbers":"",
+            'status':"",
+            "cost_time":"",
+            "updated_at":"",
+            "start_time":time.time(),
+            "created_at":datetime.now(),
+            "error":"",
+        }
         self.num = 0  # 下载数
 
     def run(self):
@@ -33,13 +44,15 @@ class DownloaderService:
         self.param_db['source_url'] = video_download_url  # 更新视频源
         self.param_db['status'] = 'start'  # 更新任务状态
         logger.info(keyword_list)
-        # for keyword in keyword_list[:2]:
-        #     logger.info(f"正在爬取: {keyword}")
-        self.download_videos(self.keyword)
+        for keyword in keyword_list:
+            logger.info(f"正在爬取: {keyword}")
+            self.download_videos(keyword)
+
         self.param_db['status'] = 'end'
         self.param_db['video_numbers'] = self.num
 
         DownloaderService.write_create_history(self.param_db)
+
 
     @staticmethod
     def get_urls(keyword):
@@ -69,7 +82,7 @@ class DownloaderService:
     def get_keyword_list(self):
         client = OpenAI(
             api_key=os.getenv('GENERATE_KEYWORD_API_KEY'),
-            base_url=os.getenv('GENERATE_KEYWORD_URL'),
+            base_url=os.getenv('GENERATE_KEYWORD_API_URL'),
         )
         completion = client.chat.completions.create(
             model="moonshot-v1-8k",
@@ -99,7 +112,7 @@ class DownloaderService:
         logger.info(f"获取url：{len(urls)}条")
 
         downloaded_videos_list = DownloaderService._get_downloaded_videos(download_path)
-        for url in urls[:2]:
+        for url in urls:
             video_name = f"{url.split('/')[5]}"
             if video_name in downloaded_videos_list:
                 continue

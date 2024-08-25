@@ -1,61 +1,94 @@
-import datetime
 import logging
 from datetime import datetime
-from core.utils.api_utils import qwen2_api_call
+from celery import shared_task
+from sqlalchemy import desc
+import glob
 import app
+from core.utils.api_utils import qwen2_api_call
 from extensions.ext_database import db
 from models.pipline.generator import GeneratorModel
+from services.generate.compose_service import ComposeService
 from services.generate.match_service import MatchService
 from services.generate.tts_service import TTSService
-from services.generate.compose_service import ComposeService
+
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
 
-# 入参：一段描述，入参处理：分句列表
-# task1 检索匹配视频源、task2生成音频文件、字幕文件，
-# task3:监测到匹配结果，开始生成视频
-@app.celery.task(queue='generate')
-def match_video_schedule_task(input_text_list, task_id):
-
-    zh_matches = MatchService.match(input_text_list,lang='zh')
-    input_text_list=[qwen2_api_call(text, "将中文句子翻译成较为简洁的英文") for text in input_text_list]
-    en_matches = MatchService.match(input_text_list,lang='en')
-    record = db.session.query(GeneratorModel).filter_by(id=task_id).first()
-    record.zh_matches = zh_matches
-    record.en_matches = en_matches
-    record.updated_at = datetime.now()
-    record.status = 'matched'
-    db.session.commit()
-    logger.info("match video schedule task :成功写入generator记录")
+@app.celery.task(queue='generator_match')
+# @shared_task(queue='generator')
+def match_video_schedule_task(input_text_list, param_db):
+    logger.info("match video schedule task started.")
+    MatchService.match(input_text_list, param_db)
+    logger.info("match video schedule task finished.")
 
 
-@app.celery.task(queue='generate')
-def tts_schedule_task(task_id):
+@app.celery.task(queue='generator_tts')
+def tts_schedule_task(num, task_id, recorded_num, lang):
+    logger.info(f"task_id {task_id}")
+    record = db.session.query(GeneratorModel).filter_by(task_id=task_id).order_by(
+        desc(GeneratorModel.created_at)).first()
+    run = True
+    if record:
+        sub_num = record.number
+        if sub_num not in recorded_num:
+            logger.info(f"record {sub_num} {record.sub_text}  {record.match_file}")
+            recorded_num.append(sub_num)
+            result=generate_tts.delay(record.sub_text, task_id, lang, sub_num,record.match_file)
+            if result:
+                record.status = 'tts'
+                db.session.commit()
+        if sub_num == num:
+            run = False
+    if run:
+        tts_schedule_task.apply_async((num, task_id, recorded_num, lang), countdown=0.1)
+    else:
+        logger.info("tts schedule task finished.")
 
-    logger.info(f"task_id:{task_id}")
-    record = db.session.query(GeneratorModel).filter_by(id=task_id).first()
-    if record.status == "matched":
-        zh_matches = record.zh_matches
-        en_matches = record.en_matches
-        logger.info(zh_matches)
-        service = TTSService()
-        service.run(matches=zh_matches, task_id=task_id, lang='zh')
-        service.run(matches=en_matches, task_id=task_id, lang='en')
-        record.updated_at = datetime.now()
-        record.status = 'tts'
-        db.session.commit()
-        logger.info("tts schedule task :成功写入generator记录")
 
 
-@app.celery.task(queue='generate')
-def generate_video_schedule_task(task_id):
-    record = db.session.query(GeneratorModel).filter_by(id=task_id).first()
-    if record.status == "tts":
-        zh_matches = record.zh_matches
-        en_matches = record.en_matches
-        service = ComposeService()
-        service.run(zh_matches,task_id,'zh')
-        service.run(en_matches, task_id, 'en')
+@app.celery.task(queue='generator_tts')
+def generate_tts(sub_text, task_id, lang, sub_num,match_file):
+    logger.info("generate tts task started.")
+    # 执行语音合成
+    sub_text = qwen2_api_call(sub_text, "将中文句子翻译成较为简洁的英文") if lang == 'en' else sub_text
+    # 如果生成英文视频，需将文本转换成英文
+    TTSService.tts(text=sub_text, task_id=task_id, lang=lang, num=sub_num)
+    logger.info("generate tts task finished.")
+    return True
 
-        logger.info("generate video schedule task :成功写入generator记录")
+@app.celery.task(queue='generator_video')
+def generate_video_schedule_task(task_id,lang,num,recorded_num):
+    run=True
+    logger.info("generate video task started.")
+    # 获取数据库中tts记录
+    record = db.session.query(GeneratorModel).filter(
+        GeneratorModel.task_id == task_id,
+        GeneratorModel.status == "tts"
+    ).order_by(GeneratorModel.created_at).first()
+
+    if record:
+        logger.info(f"record {record.sub_text}  {record.match_file}")
+        if record.number not in recorded_num:
+            result=TTSService.video(task_id,record.number,lang,record.match_file)
+            recorded_num.append(record.number)
+            if result:
+                record.status = 'generated'
+                record.updated_at=datetime.now()
+                db.session.commit()
+    if len(recorded_num)==num:
+        run=False
+        TTSService.all_video(task_id,lang)
+    if run:
+        generate_video_schedule_task.delay(task_id, lang, num,recorded_num)
+
+    # if record.status == "tts":
+    #     zh_matches = record.zh_matches
+    #     en_matches = record.en_matches
+    #     service = ComposeService()
+    #     service.run(zh_matches, task_id, 'zh')
+    #     service.run(en_matches, task_id, 'en')
+    #
+    #     logger.info("generate video schedule task :成功写入generator记录")
+
+    logger.info("generate video task finished.")

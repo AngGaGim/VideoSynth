@@ -4,6 +4,7 @@ from controllers import api
 from services.generate.match_service import MatchService
 from schedule.generator_task import match_video_schedule_task,tts_schedule_task,generate_video_schedule_task
 from datetime import datetime
+import uuid,os
 
 def validate_content(text):
     if not text:
@@ -17,25 +18,38 @@ class GeneratorApi(Resource):
     def get(self):
         parser = reqparse.RequestParser()
         parser.add_argument('text', type=validate_content, nullable=False, required=True, location='form')
+        parser.add_argument('lang', type=str, nullable=False, required=True, location='form')
 
         args = parser.parse_args()
-        text=args['text']
+        text =args['text']
+        lang= args['lang']
+        input_text_list = [item for item in text.split("。") if len(item) != 0]
+        task_id=uuid.uuid4()
         param_db={
-            'zh_matches':"",
-            'en_matches':"",
+            'task_id':task_id,
+            'number':0,
+            "sub_text":"",
+            "match_file":"",
+            "created_at":datetime.now(),
+            "updated_at": datetime.now(),
             "error":"",
-            "status":'start',
-            "create_at":datetime.now()
+            "status":"start",
         }
         try:
-            task_id=MatchService.write_create_history(param_db)
-            input_text_list = [item for item in text.split("。") if item]
-            match_video_schedule_task.delay(input_text_list,task_id)
-            tts_schedule_task.delay(task_id)
-            generate_video_schedule_task.delay(task_id)
+            # 初始化目录
+            root_path = os.path.join(os.getcwd(), f'source/{task_id}')
+            os.makedirs(os.path.join(os.getcwd(), "source/outputs"), exist_ok=True)
+            os.makedirs(os.path.join(root_path, f'audio/{lang}'), exist_ok=True)
+            os.makedirs(os.path.join(root_path, f"subtitles/{lang}"), exist_ok=True)
+            os.makedirs(os.path.join(root_path, f"video/{lang}"), exist_ok=True)
+            os.makedirs(os.path.join(root_path, f"output/{lang}"), exist_ok=True)
 
+            num=len(input_text_list)
+            match_video_schedule_task.delay(input_text_list,param_db)
+            tts_schedule_task.delay(num,task_id,[],lang)
+            # task_id=uuid.UUID("fa10f1d6-b090-4499-a4a7-91d984027cde")
+            generate_video_schedule_task.delay(task_id,lang,num,[])
 
-            pass
         except Exception as e:
             pass
 
@@ -43,5 +57,5 @@ class GeneratorApi(Resource):
         return {'status':'success'}
 
 
-api.add_resource(GeneratorApi, '/generate')
+api.add_resource(GeneratorApi, '/generator')
 
