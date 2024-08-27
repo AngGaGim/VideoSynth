@@ -3,7 +3,7 @@ from datetime import datetime
 
 from core.utils.api_utils import text_to_vector
 from extensions.ext_database import db
-from models.pipline.generator import GeneratorModel
+from models.generator import GeneratorModel
 from services.storage.es_service import ESService
 
 logger = logging.getLogger(__name__)

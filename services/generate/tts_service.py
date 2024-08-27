@@ -86,13 +86,12 @@ class TTSService:
         output_save_path = os.path.join(root_path, f'output/{lang}/{num}.mp4')
         blanck_audio_clip = AudioFileClip(f'{os.path.join(os.getcwd(), "source/blank.mp3")}').subclip(0, 0.5)
         video = VideoFileClip(video)
-        try:
-            audio_clips = AudioFileClip(audio)
-        except:
-            time.sleep(1)
-            audio_clips = AudioFileClip(audio)
+        while True:
+            if  os.path.exists(audio):
+               audio_clip = AudioFileClip(audio)
+               break
 
-        audios = [blanck_audio_clip, audio_clips, blanck_audio_clip]
+        audios = [blanck_audio_clip, audio_clip, blanck_audio_clip]
         audio = concatenate_audioclips(audios)
         video_duration = video.duration
         audio_duration = audio.duration

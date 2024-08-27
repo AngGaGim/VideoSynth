@@ -28,7 +28,6 @@ from extensions import (
     ext_compress,
     ext_database,
     ext_login,
-    ext_mail,
     ext_migrate,
     ext_redis,
     ext_sentry,
@@ -110,7 +109,6 @@ def initialize_extensions(app):
     ext_redis.init_app(app)
     ext_celery.init_app(app)
     ext_login.init_app(app)
-    ext_mail.init_app(app)
     ext_sentry.init_app(app)
 
 
@@ -126,7 +124,7 @@ def unauthorized_handler():
 # register blueprint routers
 def register_blueprints(app):
     from controllers.pipline import bp as pipline_app_bp
-    from controllers import bp as generate_bp
+    from controllers.generator import bp as generate_bp
     CORS(pipline_app_bp,
          allow_headers=['Content-Type', 'Authorization', 'X-App-Code'],
          methods=['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'PATCH']

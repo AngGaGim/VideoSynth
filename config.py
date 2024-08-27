@@ -12,7 +12,8 @@ DEFAULTS = {
     'DB_DATABASE': 'video_db',
     'DB_CHARSET': '',
     'REDIS_HOST': 'localhost',
-    'REDIS_PORT': '6379',
+    'REDIS_PORT': '6380',
+
     'REDIS_DB': '0',
     'REDIS_USE_SSL': 'False',
     'CONSOLE_API_URL': '',

@@ -1,13 +1,10 @@
 import logging
 from datetime import datetime
-from celery import shared_task
 from sqlalchemy import desc
-import glob
 import app
 from core.utils.api_utils import qwen2_api_call
 from extensions.ext_database import db
-from models.pipline.generator import GeneratorModel
-from services.generate.compose_service import ComposeService
+from models.generator import GeneratorModel
 from services.generate.match_service import MatchService
 from services.generate.tts_service import TTSService
 
@@ -26,7 +23,9 @@ def match_video_schedule_task(input_text_list, param_db):
 @app.celery.task(queue='generator_tts')
 def tts_schedule_task(num, task_id, recorded_num, lang):
     logger.info(f"task_id {task_id}")
-    record = db.session.query(GeneratorModel).filter_by(task_id=task_id).order_by(
+    record = db.session.query(GeneratorModel).filter(
+        GeneratorModel.task_id == task_id,
+        GeneratorModel.status == "matched").order_by(
         desc(GeneratorModel.created_at)).first()
     run = True
     if record:
@@ -38,7 +37,7 @@ def tts_schedule_task(num, task_id, recorded_num, lang):
             if result:
                 record.status = 'tts'
                 db.session.commit()
-        if sub_num == num:
+        if len(recorded_num) == num:
             run = False
     if run:
         tts_schedule_task.apply_async((num, task_id, recorded_num, lang), countdown=0.1)

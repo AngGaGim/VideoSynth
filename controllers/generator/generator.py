@@ -1,6 +1,6 @@
 from flask_restful import Resource, reqparse
 from core.errors.generator_error import GeneratorRequestError
-from controllers import api
+from controllers.generator import api
 from services.generate.match_service import MatchService
 from schedule.generator_task import match_video_schedule_task,tts_schedule_task,generate_video_schedule_task
 from datetime import datetime
