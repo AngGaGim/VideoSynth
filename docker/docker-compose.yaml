@@ -1,138 +1,192 @@
 x-shared-env: &shared-env
-  SECRET_KEY: sk-9f73s3ljTXVcMT3Blb3ljTqtsKiGHXVcMT3BlbkFJLK7U
   OPENAI_API_KEY: sk-FRYeU0UEkjlMiTb28cE5441c65254f5cB22c7cAd0d4a7c9c
   OPENAI_API_BASE_URL: https://oneapi.moonlit.art/v1
   CONSOLE_API_URL: ''
+
+  QWEN_API_URL: https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
+  QWEN_API_KEY: sk-b9fcf77cc7c44d1cb495a302034b285b
+
+  COGVLM_API_URL: https://server.moonlit.art/vision/cogvlm
+
+  DOWNLOADER_API_KEY: CsF7tGc8A7JS2JQHhGIr1K2wwoQ1759iUJ6ueimGJcibFCEqVVnTx3nj
+  DOWNLOADER_API_URL: https://api.pexels.com/videos/search
+
+  GENERATE_KEYWORD_API_URL: https://api.moonshot.cn/v1
+  GENERATE_KEYWORD_API_KEY: sk-k3wg5HpuG6cXWJARlXdnJWE2IwKDr7OnhG3VoRAQOU8tcG74
+
+  TEXT_TO_VEC_URL: https://oneapi.moonlit.art/v1/embeddings
+  TEXT_TO_VEC_API_KEY: sk-FRYeU0UEkjlMiTb28cE5441c65254f5cB22c7cAd0d4a7c9c
+
+  TTS_API_URL: https://openspeech.bytedance.com/api/v1/tts
+  TTS_TOKEN: WExZPIUm2tvMJSiETdWrDzA1p6QrPE7T
+  TTS_APPID: 4611388589
+
+
   DB_USERNAME: postgres
   DB_PASSWORD: moonlit123456
-  DB_HOST: rag-base-db
+  DB_HOST: vid-synth-db
   DB_PORT: 5432
-  DB_DATABASE: moonlit
-  REDIS_HOST: rag-base-redis
+  DB_DATABASE: vidsynth
+
+  REDIS_HOST: vid-synth-redis
   REDIS_PORT: 6379
   REDIS_USERNAME: ''
   REDIS_PASSWORD: moonlit123456
   REDIS_USE_SSL: 'false'
   REDIS_DB: 0
+
   # The configurations of celery broker.
   # Use redis as the broker, and redis db 1 for celery broker.
   CELERY_BROKER_URL: redis://:moonlit123456@rag-base-redis:6379/1
   CONSOLE_CORS_ALLOW_ORIGINS: '*'
-  MAIL_TYPE: ''
-  MAIL_DEFAULT_SEND_FROM: ''
-  RESEND_API_KEY: ''
-  RESEND_API_URL: ''
-  SMTP_SERVER: smtp.gmail.com
-  SMTP_PORT: 587
-  SMTP_USERNAME: 123
-  SMTP_PASSWORD: abc
-  SMTP_USE_TLS: false
+
   DEBUG: false
   SQLALCHEMY_ECHO: false
   LOG_FILE: ''
   MIGRATION_ENABLED: true
   # minio config
-  MINIO_URL: rag-base-minio
-  MINIO_PORT: 9000
-  MINIO_CONSOLE_PORT: 9001
-  MINIO_USER: moonlit
-  MINIO_PASSWORD: moonlit123456
-  MINIO_SSL: false
-  MINIO_PUBLIC_URL_PREFIX: /oss
+#  MINIO_URL: rag-base-minio
+#  MINIO_PORT: 9000
+#  MINIO_CONSOLE_PORT: 9001
+#  MINIO_USER: moonlit
+#  MINIO_PASSWORD: moonlit123456
+#  MINIO_SSL: false
+#  MINIO_PUBLIC_URL_PREFIX: /oss
   #
   TZ: "Asia/Shanghai"
 
 services:
-  rag-base-api:
-    image: rag-base:v0.1.0
-    container_name: rag-base-api
+#  vid-synth-api:
+#    image: vid-synth:v0.1.0
+#    container_name: vid-synth-api
+#    restart: always
+#    environment:
+#      MODE: api
+#      <<: *shared-env
+#    depends_on:
+#      - vid-synth-db
+#      - vid-synth-minio
+#      - vid-synth-redis
+#    networks:
+#      - vid-synth-default
+#
+#  vid-synth-worker:
+#    image: vid-synth:v0.1.0
+#    container_name: vid-synth-worker
+#    restart: always
+#    environment:
+#      MODE: worker
+#      <<: *shared-env
+#    depends_on:
+#      - vid-synth-db
+#      - vid-synth-minio
+#      - vid-synth-redis
+#    networks:
+#      - vid-synth-default
+#  vid-synth-beat:
+#    image: vid-synth:v0.1.0
+#    container_name: vid-synth-beat
+#    restart: always
+#    environment:
+#      # Startup mode, 'beat' starts the Celery worker for processing the queue.
+#      MODE: beat
+#      <<: *shared-env
+#    depends_on:
+#      - rag-db
+#      - rag-redis
+#      - rag-minio
+#    volumes:
+#      - ./volumes/app/storage:/app/api/storage
+
+  vid-synth-es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
+    container_name: es
     restart: always
     environment:
-      MODE: api
-      <<: *shared-env
-    depends_on:
-      - rag-base-db
-      - rag-base-minio
-      - rag-base-redis
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+        - "9202:9200"
+        - "9302:9300"
+    volumes:
+      - D:\docker_volumes\es\data:/usr/share/elasticsearch/data
+      - D:\docker_volumes\es\plugins:/usr/share/elasticsearch/plugins
+      - D:\docker_volumes\es\config:/usr/share/elasticsearch/config
+      - D:\docker_volumes\es\logs:/usr/share/elasticsearch/logs
+    privileged: true
     networks:
-      - rag-base-default
+      - vid-synth-default
 
-  rag-base-worker:
-    image: rag-base:v0.1.0
-    container_name: rag-base-worker
-    restart: always
-    environment:
-      MODE: worker
-      <<: *shared-env
-    depends_on:
-      - rag-base-db
-      - rag-base-minio
-      - rag-base-redis
-    networks:
-      - rag-base-default
 
-  rag-base-db:
+  vid-synth-db:
     image: postgres:15-alpine
-    container_name: rag-base-db
+    container_name: vid-synth-db
     restart: always
     environment:
       PGUSER: postgres
-      POSTGRES_PASSWORD: moonlit123456
-      POSTGRES_DB: moonlit
+      POSTGRES_PASSWORD: video123
+      POSTGRES_DB: video_db
       TZ: "Asia/Shanghai"
     volumes:
-      - ./volumes/db/data:/var/lib/postgresql/data
+      - D:/docker_volumes/pgsql/video_pg:/var/lib/postgresql
+    ports:
+      - "5433:5432"
     healthcheck:
       test: [ "CMD", "pg_isready" ]
       interval: 1s
       timeout: 3s
       retries: 30
     networks:
-      - rag-base-default
+      - vid-synth-default
 
-  rag-base-minio:
-    image: quay.io/minio/minio:RELEASE.2023-12-20T01-00-02Z
-    container_name: rag-base-minio
-    command: server --console-address ":9001" /data
+  vid-synth-minio:
+    image: minio/minio:latest
+    container_name: vid-synth-minio
+    command: server /data --console-address ":9000" --address ":9005"
+    ports:
+      - "9000:9000"
+      - "9005:9000"
     environment:
       MINIO_ROOT_USER: moonlit
       MINIO_ROOT_PASSWORD: moonlit123456
       TZ: "Asia/Shanghai"
     volumes:
-      - ./volumes/minio:/data
+      - D:/docker_volumes/minio:/data
     restart: always
     networks:
-      - rag-base-default
+      - vid-synth-default
 
-  rag-base-redis:
-    image: redis:6-alpine
-    container_name: rag-base-redis
+  vid-synth-redis:
+    image: redis:latest
+    container_name: vid-synth-redis
     restart: always
     volumes:
-      - ./volumes/redis/data:/data
+      - D:/docker_volumes/redis/data:/data
     environment:
       TZ: "Asia/Shanghai"
-    command: redis-server --requirepass moonlit123456
-    networks:
-      - rag-base-default
-
-  rag-base-nginx:
-    image: nginx:1.22.1
-    container_name: rag-base-nginx
-    restart: always
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/proxy.conf:/etc/nginx/proxy.conf
-      - ./nginx/conf.d:/etc/nginx/conf.d
-    environment:
-      TZ: "Asia/Shanghai"
-    depends_on:
-      - rag-base-api
+    command: redis-server
     ports:
-      - "16000:80"
+      - "6380:6379"
     networks:
-      - rag-base-default
+      - vid-synth-default
+
+#  vid-synth-nginx:
+#    image: nginx:1.22.1
+#    container_name: vid-synth-nginx
+#    restart: always
+#    volumes:
+#      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+#      - ./nginx/proxy.conf:/etc/nginx/proxy.conf
+#      - ./nginx/conf.d:/etc/nginx/conf.d
+#    environment:
+#      TZ: "Asia/Shanghai"
+#    depends_on:
+#      - vid-synth-api
+#    ports:
+#      - "21110:80"
+#    networks:
+#      - vid-synth-default
 
 networks:
-  rag-base-default:
+  vid-synth-default:
     driver: bridge

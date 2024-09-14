@@ -1,56 +1,59 @@
 version: '3'
 services:
 
-  rag-base-db:
+  vid-synth-db:
     image: postgres:15-alpine
-    container_name: rag-base-db
+    container_name: vid-synth-db
     restart: always
     environment:
       PGUSER: postgres
-      POSTGRES_PASSWORD: moonlit123456
-      POSTGRES_DB: moonlit
+      POSTGRES_PASSWORD: video123
+      POSTGRES_DB: video_db
       TZ: "Asia/Shanghai"
     volumes:
-      - ./volumes/db/data:/var/lib/postgresql/data
+      - D:/docker_volumes/pgsql/video_pg:/var/lib/postgresql
     ports:
-      - "16432:5432"
+      - "5433:5432"
     healthcheck:
       test: [ "CMD", "pg_isready" ]
       interval: 1s
       timeout: 3s
       retries: 30
     networks:
-      - rag-base-default
+      - vid-synth-default
 
-  rag-base-redis:
-    image: redis:6-alpine
-    container_name: rag-base-redis
+
+  vid-synth-redis:
+    image: redis:latest
+    container_name: vid-synth-redis
     restart: always
     volumes:
-      - ./volumes/redis/data:/data
-    command: redis-server --requirepass moonlit123456
-    ports:
-      - "16079:6379"
-    networks:
-      - rag-base-default
-
-  rag-base-minio:
-    image: quay.io/minio/minio:RELEASE.2023-12-20T01-00-02Z
-    container_name: rag-base-minio
-    command: server --console-address ":9001" /data
-    ports:
-      - "16100:9000"
-      - "16101:9001"
+      - D:/docker_volumes/redis/data:/data
     environment:
-      - MINIO_ROOT_USER=moonlit
-      - MINIO_ROOT_PASSWORD=moonlit123456
-      - TZ="Asia/Shanghai"
+      TZ: "Asia/Shanghai"
+    command: redis-server
+    ports:
+      - "6380:6379"
+    networks:
+      - vid-synth-default
+
+  vid-synth-minio:
+    image: minio/minio:latest
+    container_name: vid-synth-minio
+    command: server /data --console-address ":9000" --address ":9005"
+    ports:
+      - "9000:9000"
+      - "9005:9000"
+    environment:
+      MINIO_ROOT_USER: moonlit
+      MINIO_ROOT_PASSWORD: moonlit123456
+      TZ: "Asia/Shanghai"
     volumes:
-      - ./volumes/minio:/data
+      - D:/docker_volumes/minio:/data
     restart: always
     networks:
-      - rag-base-default
+      - vid-synth-default
 
 networks:
-  rag-base-default:
+  vid-synth-default:
     driver: bridge

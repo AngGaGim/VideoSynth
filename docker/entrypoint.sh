@@ -9,15 +9,15 @@ fi
 
 if [[ "${MODE}" == "worker" ]]; then
   celery -A app.celery worker -P ${CELERY_WORKER_CLASS:-gevent} -c ${CELERY_WORKER_AMOUNT:-1} --loglevel INFO \
-    -Q ${CELERY_QUEUES:-flux}
+    -Q ${CELERY_QUEUES:-downloder,handler,generator_tts,generator_video,generator_match}
 elif [[ "${MODE}" == "beat" ]]; then
   celery -A app.celery beat --loglevel INFO
 else
   if [[ "${DEBUG}" == "true" ]]; then
-    flask run --host=${BIND_ADDRESS:-0.0.0.0} --port=${PORT:-5001} --debug
+    flask run --host=${BIND_ADDRESS:-0.0.0.0} --port=${PORT:-21110} --debug
   else
     gunicorn \
-      --bind "${BIND_ADDRESS:-0.0.0.0}:${PORT:-5001}" \
+      --bind "${BIND_ADDRESS:-0.0.0.0}:${PORT:-21110}" \
       --workers ${SERVER_WORKER_AMOUNT:-1} \
       --worker-class ${SERVER_WORKER_CLASS:-gevent} \
       --timeout ${GUNICORN_TIMEOUT:-200} \
