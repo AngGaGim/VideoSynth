@@ -8,7 +8,7 @@ class GeneratorModel(db.Model):
     )
     id = db.Column(StringUUID, server_default=db.text('uuid_generate_v4()'))
     # task_id
-    task_id = db.Column(StringUUID, nullable=False)
+    task_id = db.Column(db.Text, nullable=False)
     number = db.Column(db.Integer, nullable=False)
     # 分句
     sub_text=db.Column(db.Text, nullable=True)
