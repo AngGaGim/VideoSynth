@@ -1,6 +1,6 @@
 import json
 
-from core.errors.generator_error import  GeneratorRequestError
+# from core.errors.generator_error import  GeneratorRequestError
 from elasticsearch import Elasticsearch
 import os
 import logging
@@ -8,12 +8,12 @@ import logging
 
 logger=logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
-#
+
 host=os.getenv('ES_HOST')
 port=int(os.getenv('ES_PORT'))
-
+#
 # host='127.0.0.1'
-# port=9200
+# port=9202
 
 mapping={
     "mappings": {
@@ -46,8 +46,8 @@ class ESService():
         self.index_name="video_index"
 
 
-        if not self.client.ping():
-            raise GeneratorRequestError(description='elasticsearch connection error')
+        # if not self.client.ping():
+        #     raise GeneratorRequestError(description='elasticsearch connection error')
         if not self.client.indices.exists(index=self.index_name):
             self.client.indices.create(index=self.index_name, body=mapping)
 
@@ -58,7 +58,7 @@ class ESService():
 
     def search(self,query):
         result=self.client.search(index=self.index_name,body=query)
-
+        print(result)
         return result['hits']['hits'][0]
 
 
@@ -68,7 +68,7 @@ class ESService():
 #     print(all_indexes)
 #     result=es.search(query={"query": {"match_all": {}}})
 #     print(result)
-# # 删除索引
+# 删除索引
 #     es.client.indices.delete(index='video_index')
 #     all_indexes = [index for index in es.client.indices.get_alias().keys() if not index.startswith('.')]
 #     print(all_indexes)

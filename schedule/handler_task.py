@@ -10,10 +10,10 @@ logger.setLevel(logging.DEBUG)
 
 
 @app.celery.task(queue='handler')
-def clipper_schedule_task(param_db):
+def clipper_schedule_task(duration,mode):
     logger.info('handler_schedule_task started')
 
-    service = HandlerService(param_db)
+    service = HandlerService(duration,mode)
     service.run()
     # param_db_list=service.param_db_list
     # records = []
@@ -47,6 +47,7 @@ def describe_schedule_task():
     description_dict = {}
     for record in records:
         clipped_file = record.path
+        clipped_file=clipped_file.replace("video_clip","vid-synth")
         en_description = cogvlm_api_call(clipped_file)
         zh_description = qwen2_api_call(en_description, "将英文翻译成中文")
         status = 'described'

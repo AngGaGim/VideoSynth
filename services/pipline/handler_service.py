@@ -18,11 +18,11 @@ logger.setLevel(logging.DEBUG)
 
 
 class HandlerService:
-    def __init__(self, param_db):
+    def __init__(self, duration,mode):
 
         # self.param_db_list = []
-        self.duration = param_db['duration']
-        self.mode = param_db['mode']
+        self.duration = duration
+        self.mode = mode
 
     def run(self):
         self.batch_clip_videos()
@@ -51,12 +51,18 @@ class HandlerService:
 
             if "part" in video_path:
                 continue
-            video = VideoFileClip(video_path)
+            try:
+                video = VideoFileClip(video_path)
+            except Exception:
+                continue
             output_name = video_path.replace("\\", "/").split('/')[-1].split(".")[0]
 
             try:
                 if mode == 'random':
                     output_path = clipped_path + "/" + f'{output_name}_{1}.mp4'
+                    logger.info(f"output_path: {output_path}")
+                    logger.info(f"video.duration: {video.duration}")
+                    logger.info(f"duration: {duration}")
 
                     if video.duration < duration:
                         start_time = 0
@@ -79,6 +85,7 @@ class HandlerService:
                         param_db['path'] = output_path
                         param_db['status'] = 'clipped'
             except Exception as e:
+                logger.info(f"111  {e.args}")
                 param_db['status'] = 'error'
                 param_db['error'] = str(e.args)
 
@@ -87,7 +94,6 @@ class HandlerService:
 
     @staticmethod
     def write_create_history(param_db: dict):
-
         record = HandlerModel(
             duration=param_db['duration'],
             mode=param_db['mode'],
@@ -97,7 +103,7 @@ class HandlerService:
             created_at=param_db['created_at'],
             # updated_at=param_db['updated_at'],
             status=param_db['status'],
-            error=param_db['error']
+            error=str(param_db['error'])
 
         )
 

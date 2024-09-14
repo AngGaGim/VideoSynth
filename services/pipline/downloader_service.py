@@ -44,7 +44,7 @@ class DownloaderService:
         self.param_db['source_url'] = video_download_url  # 更新视频源
         self.param_db['status'] = 'start'  # 更新任务状态
         logger.info(keyword_list)
-        for keyword in keyword_list:
+        for keyword in keyword_list[:2]:
             logger.info(f"正在爬取: {keyword}")
             self.download_videos(keyword)
 
@@ -59,7 +59,9 @@ class DownloaderService:
         urls = []
         per_page = 80
         url = video_download_url
-        header = {'Authorization': api_key}
+        header = {'Authorization': api_key,
+                  'user-agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"}
+
         page = 1
         while True:
             params = {
@@ -88,7 +90,7 @@ class DownloaderService:
             model="moonshot-v1-8k",
             messages=[
                 {"role": "system",
-                 "content": "请根据输入的关键词生成5个近义词，输出结果不显示序号"},
+                 "content": "请根据输入的关键词生成5个近义词，输出结果不显示序号，如'1.'"},
                 {"role": "user", "content": self.keyword}
             ],
             temperature=0.3,
@@ -112,7 +114,7 @@ class DownloaderService:
         logger.info(f"获取url：{len(urls)}条")
 
         downloaded_videos_list = DownloaderService._get_downloaded_videos(download_path)
-        for url in urls:
+        for url in urls[:2]:
             video_name = f"{url.split('/')[5]}"
             if video_name in downloaded_videos_list:
                 continue

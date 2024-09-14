@@ -22,7 +22,7 @@ def validate_keyword(keyword):
     return keyword
 
 
-class DownloaderApi(Resource):
+class DownloaderStartApi(Resource):
     def post(self):
         parser = reqparse.RequestParser()
         parser.add_argument('keyword', type=validate_keyword, nullable=False, required=True, location='json')
@@ -41,8 +41,6 @@ class DownloaderApi(Resource):
             "error":"",
          }
         try:
-            # service = DownloaderService(keyword)
-
             crawl_schedule_task.delay(keyword)
         except DownloaderRequestError as e:
             param_db['error']=str(e.description)
@@ -55,4 +53,12 @@ class DownloaderApi(Resource):
 
         return marshal({'status': 'success'}, download_fields)
 
-api.add_resource(DownloaderApi, '/downloader')
+class DownloaderStopApi(Resource):
+    def post(self):
+        parser = reqparse.RequestParser()
+        parser.add_argument('keyword', type=validate_keyword, nullable=False, required=True, location='json')
+        args = parser.parse_args()
+        keyword=args['keyword']
+
+api.add_resource(DownloaderStartApi, '/downloader/start')
+api.add_resource(DownloaderStopApi, '/downlo ader/stop')
