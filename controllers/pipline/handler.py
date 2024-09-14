@@ -40,7 +40,7 @@ class HandlerApi(Resource):
         }
         try:
             # 剪辑
-            clipper_schedule_task.delay(param_db)
+            clipper_schedule_task.delay(duration,mode)
             # 生成描述
             describe_schedule_task.delay()
         except HandlerRequestError as e:

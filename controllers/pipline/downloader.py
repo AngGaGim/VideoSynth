@@ -1,12 +1,17 @@
 import logging
 import time
+from datetime import datetime
+
 from flask_restful import Resource, marshal, reqparse
 from controllers.pipline import api
 from core.errors.pipline.downloader_error import DownloaderRequestError
 from fields.pipline.download_fields import download_fields
 from services.pipline.downloader_service import DownloaderService
-from datetime import datetime
 from schedule.crawl_task import crawl_schedule_task
+
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 def validate_keyword(keyword):
     if not keyword:
@@ -34,8 +39,10 @@ class DownloaderApi(Resource):
             "start_time":time.time(),
             "created_at":datetime.now(),
             "error":"",
-        }
+         }
         try:
+            # service = DownloaderService(keyword)
+
             crawl_schedule_task.delay(keyword)
         except DownloaderRequestError as e:
             param_db['error']=str(e.description)
@@ -48,4 +55,4 @@ class DownloaderApi(Resource):
 
         return marshal({'status': 'success'}, download_fields)
 
-api.add_resource(DownloaderApi, '/video/downloader')
+api.add_resource(DownloaderApi, '/downloader')
