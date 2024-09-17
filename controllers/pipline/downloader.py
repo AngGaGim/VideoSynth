@@ -1,5 +1,6 @@
 import logging
 import time
+import uuid
 from datetime import datetime
 
 from flask_restful import Resource, marshal, reqparse
@@ -8,7 +9,7 @@ from core.errors.pipline.downloader_error import DownloaderRequestError
 from fields.pipline.download_fields import download_fields
 from services.pipline.downloader_service import DownloaderService
 from schedule.crawl_task import crawl_schedule_task
-
+from models.pipline.downloader import DownloaderModel
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -28,37 +29,22 @@ class DownloaderStartApi(Resource):
         parser.add_argument('keyword', type=validate_keyword, nullable=False, required=True, location='json')
         args = parser.parse_args()
         keyword=args['keyword']
-        param_db={
-            'keyword':keyword,
-            "related_keyword":"",
-            "source_url":"",
-            "video_numbers":"",
-            'status':"",
-            "cost_time":"",
-            "updated_at":"",
-            "start_time":time.time(),
-            "created_at":datetime.now(),
-            "error":"",
-         }
+        downloader=DownloaderModel(
+            keyword=keyword,
+            created_at=datetime.now(),
+            cost_time=time.time()
+        )
+
         try:
-            crawl_schedule_task.delay(keyword)
+            downloader.status='start'
+            id=DownloaderService.write_create_history(downloader)
+            crawl_schedule_task.delay(id,keyword)
         except DownloaderRequestError as e:
-            param_db['error']=str(e.description)
-            DownloaderService.write_create_history(param_db)
-            raise DownloaderRequestError(str(e.description))
+            DownloaderService.handle_error(downloader, str(e.description))
         except Exception as e:
-            param_db['error']=str(e)
-            DownloaderService.write_create_history(param_db)
-            raise DownloaderRequestError(str(e))
+            DownloaderService.handle_error(downloader, str(e))
+        return marshal({'task_id':id,'status': 'start successfully.'}, download_fields)
 
-        return marshal({'status': 'success'}, download_fields)
 
-class DownloaderStopApi(Resource):
-    def post(self):
-        parser = reqparse.RequestParser()
-        parser.add_argument('keyword', type=validate_keyword, nullable=False, required=True, location='json')
-        args = parser.parse_args()
-        keyword=args['keyword']
 
 api.add_resource(DownloaderStartApi, '/downloader/start')
-api.add_resource(DownloaderStopApi, '/downlo ader/stop')

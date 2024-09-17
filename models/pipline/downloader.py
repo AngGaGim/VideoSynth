@@ -7,7 +7,6 @@ class DownloaderModel(db.Model):
     __table_args__ = (
         db.PrimaryKeyConstraint('id', name='downloader_pkey'),
     )
-    # 任务id
     id = db.Column(StringUUID, server_default=db.text('uuid_generate_v4()'))
     # 关键词
     keyword = db.Column(db.String(50), nullable=False)
