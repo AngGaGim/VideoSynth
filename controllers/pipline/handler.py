@@ -30,7 +30,7 @@ class HandlerApi(Resource):
         mode = "random" if len(mode) == 0 else mode
         param_db = {
             "duration": duration,
-            "mode": mode if len(mode)!=0 else 'random',
+            "mode": mode,
             "path": "",
             "description":"",
             # "start_time": time.time(),
@@ -44,12 +44,11 @@ class HandlerApi(Resource):
             # 生成描述
             describe_schedule_task.delay()
         except HandlerRequestError as e:
-            # HandlerService.write_create_history()
-            raise HandlerRequestError(str(e.description))
+            HandlerService.handle_error(param_db,str(e.description))
         except Exception as e:
-            raise HandlerRequestError(str(e))
+            HandlerService.handle_error(param_db,str(e))
 
-        return jsonify({"status": "start success"})
+        return jsonify({"status": "start successfully."})
 
 
-api.add_resource(HandlerApi, '/video/handler')
+api.add_resource(HandlerApi, '/handler')

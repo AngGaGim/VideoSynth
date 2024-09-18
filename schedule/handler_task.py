@@ -4,12 +4,14 @@ import app
 from extensions.ext_database import db
 from models.pipline.handler import HandlerModel
 from services.pipline.handler_service import HandlerService
+from services.storage.es_service import ESService
+from core.utils.api_utils import cogvlm_api_call, qwen2_api_call, text_to_vector
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
 
-@app.celery.task(queue='handler')
+@app.celery.task(queue='handler_clip')
 def clipper_schedule_task(duration,mode):
     logger.info('handler_schedule_task started')
 
@@ -33,42 +35,49 @@ def clipper_schedule_task(duration,mode):
     #     records.append(record)
     # db.session.bulk_save_objects(records)
     # db.session.commit()
+
     logger.info("clipper schedule task finished")
 
 
-@app.celery.task(queue='handler')
+@app.celery.task(queue='handler_describe')
 def describe_schedule_task():
-    from services.storage.es_service import ESService
-    from core.utils.api_utils import cogvlm_api_call, qwen2_api_call, text_to_vector
-    logger.info('describe_schedule_task started')
 
+    logger.info('describe_schedule_task started')
     # 获取数据库下状态为clipped的文件
     records = db.session.query(HandlerModel).filter_by(status='clipped').all()
     description_dict = {}
     for record in records:
         clipped_file = record.path
-        clipped_file=clipped_file.replace("video_clip","vid-synth")
+
         en_description = cogvlm_api_call(clipped_file)
         zh_description = qwen2_api_call(en_description, "将英文翻译成中文")
         status = 'described'
         description_dict[clipped_file] = {'en_description': en_description, 'status': status,
-                                          'zh_description': zh_description}
+                                          'zh_description': zh_description,
+                                          'tag':record.tag
+                                         }
         record.description = zh_description
         record.status = status
+        logger.info('writing to es...')
+        write_to_es(description_dict[clipped_file],clipped_file)
         logger.info(f"{clipped_file},{zh_description}")
         db.session.commit()
 
     logger.info("describe schedule task :成功写入handler记录")
 
+    logger.info("describe schedule task finished")
+
+
+def write_to_es(items:dict,path:str):
     # 写入es中
     es = ESService()
     index = 0
-    for key, value in description_dict.items():
-        en_description = value['en_description']
-        zh_description = value['zh_description']
-        vector = text_to_vector(zh_description)
-        es.write_data(index, {'en_description': en_description, 'vector_field': vector,
-                              'path': key, 'zh_description': zh_description})
-        index += 1
+    # for key, value in description_dict.items():
 
-    logger.info("describe schedule task finished")
+    en_description = items['en_description']
+    zh_description = items['zh_description']
+    tag=items['tag']
+    vector = text_to_vector(zh_description)
+    es.write_data(index, {'en_description': en_description, 'vector_field': vector,
+                          'path': path, 'zh_description': zh_description})
+    index += 1
