@@ -5,6 +5,7 @@ from datetime import datetime
 
 from moviepy.video.io.VideoFileClip import VideoFileClip
 
+from core.errors.pipline.handler_error import HandlerRequestError
 from extensions.ext_database import db
 from models.pipline.handler import HandlerModel
 
@@ -18,7 +19,7 @@ logger.setLevel(logging.DEBUG)
 
 
 class HandlerService:
-    def __init__(self, duration,mode):
+    def __init__(self, duration, mode):
 
         # self.param_db_list = []
         self.duration = duration
@@ -55,8 +56,9 @@ class HandlerService:
                 video = VideoFileClip(video_path)
             except Exception:
                 continue
-            output_name = video_path.replace("\\", "/").split('/')[-1].split(".")[0]
-
+            video_path = video_path.replace("\\", "/")
+            output_name = video_path.split('/')[-1].split(".")[0]
+            tag = video_path.split('/')[-2]
             try:
                 if mode == 'random':
                     output_path = clipped_path + "/" + f'{output_name}_{1}.mp4'
@@ -73,6 +75,7 @@ class HandlerService:
                     segment.write_videofile(output_path)
                     param_db['status'] = 'clipped'
                     param_db['path'] = output_path
+                    param_db['tag'] = tag
 
 
                 elif mode == 'sequence':
@@ -82,10 +85,11 @@ class HandlerService:
                         start_time = j * duration + 1
                         segment = video.subclip(start_time, duration * (j + 1))
                         segment.write_videofile(output_path)
-                        param_db['path'] = output_path
                         param_db['status'] = 'clipped'
+                        param_db['path'] = output_path
+                        param_db['tag'] = tag
+
             except Exception as e:
-                logger.info(f"111  {e.args}")
                 param_db['status'] = 'error'
                 param_db['error'] = str(e.args)
 
@@ -93,17 +97,22 @@ class HandlerService:
             # self.param_db_list.append(param_db)
 
     @staticmethod
+    def handle_error(param_db: dict, error_message: str) -> HandlerRequestError:
+        param_db['error'] = str(error_message)
+        HandlerService.write_create_history(param_db)
+        raise HandlerRequestError(error_message)
+
+    @staticmethod
     def write_create_history(param_db: dict):
         record = HandlerModel(
             duration=param_db['duration'],
             mode=param_db['mode'],
             path=param_db['path'],
+            tag=param_db['tag'],
             description=param_db['description'],
-            # clip_cost_time=param_db['clip_cost_time'],
             created_at=param_db['created_at'],
-            # updated_at=param_db['updated_at'],
             status=param_db['status'],
-            error=str(param_db['error'])
+            error=param_db['error']
 
         )
 
