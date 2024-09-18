@@ -3,6 +3,7 @@ import os
 import time
 from datetime import datetime
 from pathlib import Path
+from io import BytesIO
 
 import requests
 from openai import OpenAI
@@ -11,6 +12,7 @@ from tqdm import tqdm
 from extensions.ext_database import db
 from models.pipline.downloader import DownloaderModel
 from core.errors.pipline.downloader_error import DownloaderRequestError
+from services.minio_service import MINIO
 
 video_download_url = os.getenv('DOWNLOADER_API_URL')
 api_key = os.getenv('DOWNLOADER_API_KEY')
@@ -49,7 +51,6 @@ class DownloaderService:
                 logger.info(f"Found {len(urls)} URLs for keyword '{keyword}'")
                 self.download_videos(keyword,urls)
             except Exception as e:
-                logger.info(f"e {e.args}")
                 DownloaderService.handle_error(self.downloader,str(e))
 
         self.downloader.status='finished'
@@ -77,6 +78,8 @@ class DownloaderService:
             }
             response = requests.get(url, params=params, headers=header)
             response_data = response.json()
+            if 'status' in response_data.keys():
+                break
             cur_urls = [item['link'] for item in response_data['videos'][0]['video_files']
                         if item['link'].split('/')[5] not in downloaded_videos_list and
                         item['width']>720]
@@ -115,11 +118,10 @@ class DownloaderService:
 
     def download_videos(self, keyword,urls):
 
-        current_file = Path(__file__)
-        project_root = current_file.parents[2]
-        download_path = os.path.join(project_root, f'data/unclipped/{keyword}')
-        os.makedirs(download_path, exist_ok=True)
 
+
+        bucket='video'
+        download_path= f'data/unclipped/{keyword}'
         for url in urls:
             try:
                 video_name = f"{url.split('/')[5]}"
@@ -127,56 +129,30 @@ class DownloaderService:
                 total_size = int(response.headers.get('content-length', 0))
                 progress_bar = tqdm(total=total_size, unit='B', unit_scale=True)
 
-                with open(f"{download_path}/{video_name}", 'wb') as f:
-                    logging.info(f'正在下载{url}')
+                with BytesIO() as buffer:
                     for chunk in response.iter_content(chunk_size=1024):
                         if chunk:
-                            f.write(chunk)
+                            buffer.write(chunk)
                             progress_bar.update(len(chunk))
+                        buffer.seek(0)
+                    MINIO.put(bucket,  f"{download_path}/{video_name}", buffer,len(buffer.getvalue()))
+                    logging.info(f'Uploaded {url} to MinIO')
                     self.num += 1
                 self.downloader.video_numbers=self.num
             except Exception as e:
                 self.downloader.status = 'error'
                 self.downloader.error = str(e)
+                break
             finally:
                 self.downloader.cost_time=time.time()-self.start_time
                 DownloaderService.write_create_history(self.downloader)
 
 
-
-
-    # def download_videos(self, keyword):
-    #     current_file = Path(__file__)
-    #     project_root = current_file.parents[2]
-    #     download_path = os.path.join(project_root, f'data/unclipped/{keyword}')
-    #     os.makedirs(download_path, exist_ok=True)
-    #     urls = DownloaderService.get_urls(keyword)
-    #
-    #     logger.info(f"获取url：{len(urls)}条")
-    #
-    #     downloaded_videos_list = DownloaderService._get_downloaded_videos(download_path)
-    #     for url in urls[:2]:
-    #         video_name = f"{url.split('/')[5]}"
-    #         if video_name in downloaded_videos_list:
-    #             continue
-    #         response = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, stream=True)
-    #         total_size = int(response.headers.get('content-length', 0))
-    #         progress_bar = tqdm(total=total_size, unit='B', unit_scale=True)
-    #
-    #         with open(f"{download_path}/{video_name}", 'wb') as f:
-    #             logging.info(f'正在下载{url}')
-    #             for chunk in response.iter_content(chunk_size=1024):
-    #                 if chunk:
-    #                     f.write(chunk)
-    #                     progress_bar.update(len(chunk))
-    #             self.num += 1
-
-
     @staticmethod
     def handle_error(downloader: DownloaderModel, error_message: str) -> DownloaderRequestError:
-        downloader.cost_time=time.time()-downloader.cost_time
         downloader.error = error_message
         downloader.status = 'error'
+        downloader.cost_time=time.time()-downloader.cost_time
         DownloaderService.write_create_history(downloader)
         raise DownloaderRequestError(error_message)
 
