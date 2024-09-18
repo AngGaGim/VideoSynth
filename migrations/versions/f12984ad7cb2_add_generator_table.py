@@ -49,6 +49,7 @@ def upgrade():
     sa.Column('duration', sa.Integer(), nullable=False),
     sa.Column('mode', sa.String(length=16), nullable=False),
     sa.Column('path', sa.String(length=255), nullable=True),
+    sa.Column('tag', sa.String(length=255), nullable=True),
     sa.Column('description', sa.Text(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False),
     sa.Column('error', sa.Text(), nullable=True),
