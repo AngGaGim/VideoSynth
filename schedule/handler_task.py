@@ -1,4 +1,5 @@
 import logging
+import os
 
 import app
 from extensions.ext_database import db
@@ -6,6 +7,7 @@ from models.pipline.handler import HandlerModel
 from services.pipline.handler_service import HandlerService
 from services.storage.es_service import ESService
 from core.utils.api_utils import cogvlm_api_call, qwen2_api_call, text_to_vector
+from services.minio_service import MINIO
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -46,32 +48,32 @@ def describe_schedule_task():
     # 获取数据库下状态为clipped的文件
     records = db.session.query(HandlerModel).filter_by(status='clipped').all()
     description_dict = {}
-    for record in records:
+    for index,record in enumerate(records):
         clipped_file = record.path
-
-        en_description = cogvlm_api_call(clipped_file)
+        clipped_temp_file=MINIO.download_file('video', clipped_file)
+        logger.info(f"clipped_file {clipped_file}")
+        en_description = cogvlm_api_call(clipped_temp_file)
         zh_description = qwen2_api_call(en_description, "将英文翻译成中文")
         status = 'described'
         description_dict[clipped_file] = {'en_description': en_description, 'status': status,
                                           'zh_description': zh_description,
-                                          'tag':record.tag
-                                         }
+                                          'tag':record.tag}
         record.description = zh_description
         record.status = status
         logger.info('writing to es...')
-        write_to_es(description_dict[clipped_file],clipped_file)
+        write_to_es(description_dict[clipped_file],clipped_file,index)
         logger.info(f"{clipped_file},{zh_description}")
         db.session.commit()
+        os.remove(clipped_temp_file)
 
     logger.info("describe schedule task :成功写入handler记录")
 
     logger.info("describe schedule task finished")
 
 
-def write_to_es(items:dict,path:str):
+def write_to_es(items:dict,path:str,index:int):
     # 写入es中
     es = ESService()
-    index = 0
     # for key, value in description_dict.items():
 
     en_description = items['en_description']
@@ -79,5 +81,4 @@ def write_to_es(items:dict,path:str):
     tag=items['tag']
     vector = text_to_vector(zh_description)
     es.write_data(index, {'en_description': en_description, 'vector_field': vector,
-                          'path': path, 'zh_description': zh_description})
-    index += 1
+                          'path': path, 'zh_description': zh_description,'tag':tag})

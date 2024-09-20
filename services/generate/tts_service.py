@@ -104,6 +104,7 @@ class TTSService:
             video_clip = video.set_audio(audio)
         new_video_clip = video_clip.resize(newsize=(1280, 720))
         new_video_clip.write_videofile(f'{video_save_path}', codec='libx264', audio_codec='aac')
+
         TTSService.compose(video_save_path,sbt,output_save_path)
         return True
 
@@ -162,18 +163,3 @@ class TTSService:
         if current_text['text']:
             texts.append(current_text)
         return texts
-
-    # @staticmethod
-    # def write_create_history(param_db: dict):
-    #     generator = GeneratorModel(
-    #         zh_matches=param_db.get('zh_matches'),
-    #         en_matches=param_db.get('en_matches'),
-    #         error=param_db.get('error'),
-    #         status=param_db.get('status'),
-    #         created_at=param_db.get('create_at'),
-    #         updated_at=datetime.now()
-    #     )
-    #     db.session.add(generator)
-    #     db.session.commit()
-    #
-    #     return generator.id

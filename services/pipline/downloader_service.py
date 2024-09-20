@@ -8,7 +8,6 @@ from io import BytesIO
 import requests
 from openai import OpenAI
 from tqdm import tqdm
-
 from extensions.ext_database import db
 from models.pipline.downloader import DownloaderModel
 from core.errors.pipline.downloader_error import DownloaderRequestError
@@ -60,7 +59,6 @@ class DownloaderService:
     @staticmethod
     def get_urls(keyword):
         downloaded_videos_list = DownloaderService._get_downloaded_videos()
-
         urls = []
         per_page = 80
         url = video_download_url
@@ -78,6 +76,7 @@ class DownloaderService:
             }
             response = requests.get(url, params=params, headers=header)
             response_data = response.json()
+            logger.info(f"{response.url}:{response.status_code}")
             if 'status' in response_data.keys():
                 break
             cur_urls = [item['link'] for item in response_data['videos'][0]['video_files']
@@ -112,14 +111,15 @@ class DownloaderService:
 
     @staticmethod
     def _get_downloaded_videos() -> list:
-        project_root = Path(__file__).parents[2]
-        download_path = os.path.join(project_root, f'data/unclipped')
-        return list(set([file for r, _, files in os.walk(download_path) for file in files]))
+        objects=MINIO.get_objects('video','data/unclipped')
+        unclipped_videos=[ obj.object_name.split('/')[-1] for obj in objects]
+        return unclipped_videos
+
+        # project_root = Path(__file__).parents[1]
+        # download_path = os.path.join(project_root, f'data/unclipped')
+        # return list(set([file for r, _, files in os.walk(download_path) for file in files]))
 
     def download_videos(self, keyword,urls):
-
-
-
         bucket='video'
         download_path= f'data/unclipped/{keyword}'
         for url in urls:
@@ -134,7 +134,7 @@ class DownloaderService:
                         if chunk:
                             buffer.write(chunk)
                             progress_bar.update(len(chunk))
-                        buffer.seek(0)
+                    buffer.seek(0)
                     MINIO.put(bucket,  f"{download_path}/{video_name}", buffer,len(buffer.getvalue()))
                     logging.info(f'Uploaded {url} to MinIO')
                     self.num += 1
@@ -163,3 +163,5 @@ class DownloaderService:
         db.session.commit()
         logger.info(f"DownloaderService.write_create_history: 成功写入downloader记录")
         return downloader.id
+
+

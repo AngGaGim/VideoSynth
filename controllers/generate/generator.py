@@ -1,11 +1,13 @@
 import logging
 
-from flask_restful import Resource, reqparse
+from flask_restful import Resource, reqparse,marshal
 from core.errors.generator_error import GeneratorRequestError
 from controllers.generate import api
 from services.generate.match_service import MatchService
 from schedule.generator_task import match_video_schedule_task,tts_schedule_task,generate_video_schedule_task
 from datetime import datetime
+from fields.generate.generate_fields import generate_fields
+
 import uuid,os
 
 def validate_content(text):
@@ -17,7 +19,7 @@ def validate_content(text):
 
 
 class GeneratorApi(Resource):
-    def get(self):
+    def post(self):
         parser = reqparse.RequestParser()
         parser.add_argument('text', type=validate_content, nullable=False, required=True, location='form')
         parser.add_argument('lang', type=str, nullable=False, required=True, location='form')
@@ -46,6 +48,7 @@ class GeneratorApi(Resource):
             os.makedirs(os.path.join(root_path, f"video/{lang}"), exist_ok=True)
             os.makedirs(os.path.join(root_path, f"output/{lang}"), exist_ok=True)
 
+            task_id=str(task_id)
             num=len(input_text_list)
             match_video_schedule_task.delay(input_text_list,param_db)
             tts_schedule_task.delay(num,task_id,[],lang)
@@ -56,7 +59,7 @@ class GeneratorApi(Resource):
             pass
 
         # 合成完视频返回视频路径
-        return {'status':'success'}
+        return marshal({'task_id':task_id,'status': 'start successfully.'}, generate_fields)
 
 
 api.add_resource(GeneratorApi, '/generator')

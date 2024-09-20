@@ -12,9 +12,7 @@ class HandlerModel(db.Model):
     mode = db.Column(db.String(16), nullable=False, comment="剪辑模式")
     path = db.Column(db.String(255), nullable=True, comment='视频文件路径')
     description = db.Column(db.Text, nullable=True, comment='视频描述')
-    tag = db.Column(db.String(255), nullable=False)
-    # clip_cost_time = db.Column(db.Integer, nullable=True,comment='剪辑时间')
-    # dscp_cost_time = db.Column(db.Integer, nullable=True,comment='生成描述时间')
+    tag = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.text('CURRENT_TIMESTAMP(0)'),
                            comment='创建时间')
     # updated_at = db.Column(db.DateTime, nullable=False, server_default=db.text('CURRENT_TIMESTAMP(0)'),comment='更新时间')

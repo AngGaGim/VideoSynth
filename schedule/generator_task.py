@@ -7,9 +7,11 @@ from extensions.ext_database import db
 from models.generator import GeneratorModel
 from services.generate.match_service import MatchService
 from services.generate.tts_service import TTSService
+from services.minio_service import MINIO
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
+
 
 
 @app.celery.task(queue='generator_match')
@@ -33,7 +35,7 @@ def tts_schedule_task(num, task_id, recorded_num, lang):
         if sub_num not in recorded_num:
             logger.info(f"record {sub_num} {record.sub_text}  {record.match_file}")
             recorded_num.append(sub_num)
-            result=generate_tts.delay(record.sub_text, task_id, lang, sub_num,record.match_file)
+            result=generate_tts.delay(record.sub_text, task_id, lang, sub_num)
             if result:
                 record.status = 'tts'
                 db.session.commit()
@@ -47,11 +49,10 @@ def tts_schedule_task(num, task_id, recorded_num, lang):
 
 
 @app.celery.task(queue='generator_tts')
-def generate_tts(sub_text, task_id, lang, sub_num,match_file):
+def generate_tts(sub_text, task_id, lang, sub_num):
     logger.info("generate tts task started.")
     # 执行语音合成
     sub_text = qwen2_api_call(sub_text, "将中文句子翻译成较为简洁的英文") if lang == 'en' else sub_text
-    # 如果生成英文视频，需将文本转换成英文
     TTSService.tts(text=sub_text, task_id=task_id, lang=lang, num=sub_num)
     logger.info("generate tts task finished.")
     return True
@@ -69,7 +70,8 @@ def generate_video_schedule_task(task_id,lang,num,recorded_num):
     if record:
         logger.info(f"record {record.sub_text}  {record.match_file}")
         if record.number not in recorded_num:
-            result=TTSService.video(task_id,record.number,lang,record.match_file)
+            match_file=MINIO.download_file('video',record.match_file)
+            result=TTSService.video(task_id,record.number,lang,match_file)
             recorded_num.append(record.number)
             if result:
                 record.status = 'generated'
