@@ -11,7 +11,9 @@ services:
       POSTGRES_DB: video_db
       TZ: "Asia/Shanghai"
     volumes:
-      - D:/docker_volumes/pgsql/video_pg:/var/lib/postgresql
+#      - D:/docker_volumes/pgsql/video_pg:/var/lib/postgresql
+       - ./volumes/video_pg:/var/lib/postgresql
+
     ports:
       - "5433:5432"
     healthcheck:
@@ -28,7 +30,8 @@ services:
     container_name: vid-synth-redis
     restart: always
     volumes:
-      - D:/docker_volumes/redis/data:/data
+#      - D:/docker_volumes/redis/data:/data
+       - ./volumes/redis/data:/data
     environment:
       TZ: "Asia/Shanghai"
     command: redis-server
@@ -49,7 +52,8 @@ services:
       MINIO_ROOT_PASSWORD: moonlit123456
       TZ: "Asia/Shanghai"
     volumes:
-      - D:/docker_volumes/minio:/data
+#      - D:/docker_volumes/minio:/data
+       - ./volumes/minio:/data
     restart: always
     networks:
       - vid-synth-default
