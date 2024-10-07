@@ -4,7 +4,7 @@ from datetime import datetime
 from core.utils.api_utils import text_to_vector
 from extensions.ext_database import db
 from models.generator import GeneratorModel
-from services.storage.es_service import ESService
+from services.storage.es_service import ES
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -38,14 +38,12 @@ class MatchService:
 
     @staticmethod
     def match(input_text_list,param_db):
-        es = ESService()
-
         for idx, text in enumerate(input_text_list):
             # 转换
             vector = text_to_vector(text)
             query['query']['script_score']['script']['params']['query_vector'] = vector
             # 相似度匹配
-            result = es.search(query)
+            result = ES.search(query)
             # id去重
             query['query']['script_score']['query']['bool']['must_not']['ids']['values'].append(result['_id'])
             # 数据库更新

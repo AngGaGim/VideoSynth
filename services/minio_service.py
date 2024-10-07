@@ -92,7 +92,8 @@ class MinioManager:
 
     def bucket_exists(self, bucket_name: str) -> bool:
         with self.pool.connection() as conn:
-            return conn.bucket_exists(bucket_name)
+            if not conn.bucket_exists(bucket_name):
+                    conn.make_bucket(bucket_name)
 
     def put(self, bucket, fnm, binary,size):
         for attempt in range(3):

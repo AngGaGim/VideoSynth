@@ -60,6 +60,7 @@ class ESService():
         result=self.client.search(index=self.index_name,body=query)
         return result['hits']['hits'][0]
 
+ES = ESService()
 
 # if __name__ == '__main__':
 #     es=ESService()

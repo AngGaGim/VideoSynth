@@ -4,7 +4,7 @@ import logging
 import os.path
 import subprocess
 import time
-
+from services.minio_service import MINIO
 from moviepy.video.io.VideoFileClip import VideoFileClip, AudioFileClip
 from moviepy.editor import  concatenate,concatenate_videoclips,concatenate_audioclips,CompositeAudioClip
 
@@ -74,10 +74,16 @@ class TTSService:
         clips = [VideoFileClip(video) for video in videos]
         concatenated = concatenate_videoclips(clips)
         concatenated.write_videofile(output_file)
+        bucket='outputs'
+        object_name=output_file.split('/')[-1]
+        MINIO.bucket_exists(bucket)
+        MINIO.upload_file(bucket, object_name,output_file)
+        url=MINIO.get_public_url(bucket,object_name)
+        return url
 
 
     @staticmethod
-    def video(task_id,num,lang,video):
+    def video(task_id,num,lang,video_file):
 
         root_path=os.path.join(os.getcwd(),f"source/{task_id}")
         audio=os.path.join(root_path, f'audio/{lang}/{num}.mp3')
@@ -85,7 +91,8 @@ class TTSService:
         video_save_path = os.path.join(root_path, f'video/{lang}/{num}.mp4')
         output_save_path = os.path.join(root_path, f'output/{lang}/{num}.mp4')
         blanck_audio_clip = AudioFileClip(f'{os.path.join(os.getcwd(), "source/blank.mp3")}').subclip(0, 0.5)
-        video = VideoFileClip(video)
+
+        video = VideoFileClip(video_file)
         while True:
             if  os.path.exists(audio):
                audio_clip = AudioFileClip(audio)
@@ -106,12 +113,16 @@ class TTSService:
         new_video_clip.write_videofile(f'{video_save_path}', codec='libx264', audio_codec='aac')
 
         TTSService.compose(video_save_path,sbt,output_save_path)
+        video.close()
+        os.remove(video_file)
+        logger.info(f"删除临时文件 {video_file}")
         return True
 
     @staticmethod
     def compose(video,sbt,output_save_path):
-        ffmpeg_command = f"ffmpeg -y -i {video} -vf subtitles={sbt} {output_save_path}"
+        ffmpeg_command = f"ffmpeg -y -hwaccel cuda -i {video} -vf subtitles={sbt} {output_save_path}"
         subprocess.call(ffmpeg_command, shell=True)
+
     @staticmethod
     def srt(sbt_save_path,captions):
         with open(sbt_save_path, 'w', encoding='utf-8') as f:
