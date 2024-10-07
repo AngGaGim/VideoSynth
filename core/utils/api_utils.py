@@ -10,8 +10,10 @@ logger.setLevel(logging.DEBUG)
 
 
 def qwen2_api_call(content, description):
+
     url = os.getenv('QWEN_API_URL')
     api_key = os.getenv('QWEN_API_KEY')
+    logger.info("url: {}, api_key: {}".format(url, api_key))
     headers = {'Content-Type': 'application/json',
                'Authorization': f'Bearer {api_key}'}
     body = {
@@ -33,6 +35,7 @@ def qwen2_api_call(content, description):
         }
     }
     response = requests.post(url, headers=headers, json=body)
+    print(response.status_code)
     return json.loads(response.content)['output']['text']
 
 
@@ -105,3 +108,4 @@ def tts_api_call(text, lang):
 
     resp = requests.post(api_url, json.dumps(tts_json), headers=tts_header)
     return resp
+
