@@ -32,10 +32,13 @@ class GenerateTaskService:
         task = db.session.query(GeneratorTask).filter(
             GeneratorTask.id == task_id).first()
         task.updated_at = datetime.now()
+        flag_modified(task, 'updated_at')
+
         task.task_status = status
         flag_modified(task, 'task_status')
-        flag_modified(task, 'updated_at')
+
         db.session.commit()
+        logging.info(f"id: {task_id} 状态:{status} 成功更新generator_tasks记录")
 
     @staticmethod
     def write_success_result(task_id: str, url: str):
