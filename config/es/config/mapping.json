@@ -8,8 +8,14 @@
             "path": {
                 "type": "keyword"
             },
-            "description": {
+            "en_description": {
                 "type": "text"
+            },
+            "zh_description": {
+                "type": "text"
+            },
+            "tag":{
+                "type":"text"
             }
         }
     }

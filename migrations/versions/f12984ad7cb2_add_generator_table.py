@@ -26,7 +26,7 @@ def upgrade():
     sa.Column('source_url', sa.String(length=255), nullable=True),
     sa.Column('status', sa.String(length=16), nullable=True),
     sa.Column('video_numbers', sa.Integer(), nullable=False),
-    sa.Column('cost_time', sa.Numeric(precision=10, scale=2), nullable=False),
+    sa.Column('cost_time', sa.Integer(), nullable=False),
     sa.Column('updated_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('CURRENT_TIMESTAMP(0)'), nullable=False),
     sa.Column('error', sa.Text(), nullable=True),

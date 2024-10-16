@@ -8,11 +8,16 @@ from urllib.parse import quote
 from minio import Minio
 from libs.helper import str_to_bool
 import logging
+import tempfile
+from pathlib import Path
+
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
 class MinioConnectionPool:
+
     def __init__(self, max_connections=10):
+
         self.max_connections = max_connections
         self.connections = Queue(maxsize=max_connections)
         self.host = f"{os.getenv('MINIO_URL')}:{int(os.getenv('MINIO_PORT'))}"
@@ -53,6 +58,7 @@ class MinioConnectionPool:
 class MinioManager:
     def __init__(self):
         self.pool = MinioConnectionPool()
+        self.temp_file_path = os.path.join(Path(__file__).parents[1], 'temp')
 
     def set_public_read_policy(self, bucket_name=None):
         with self.pool.connection() as conn:
@@ -86,7 +92,8 @@ class MinioManager:
 
     def bucket_exists(self, bucket_name: str) -> bool:
         with self.pool.connection() as conn:
-            return conn.bucket_exists(bucket_name)
+            if not conn.bucket_exists(bucket_name):
+                    conn.make_bucket(bucket_name)
 
     def put(self, bucket, fnm, binary,size):
         for attempt in range(3):
@@ -119,6 +126,7 @@ class MinioManager:
                     time.sleep(min(5, 1 + attempt))
         raise Exception(f"获取文件失败，尝试3次后仍失败: {bucket}/{fnm}")
 
+
     def obj_exist(self, bucket, fnm):
         with self.pool.connection() as conn:
             try:
@@ -127,10 +135,33 @@ class MinioManager:
             except Exception:
                 return False
 
+    def get_objects(self,bucket,fnm):
+        with self.pool.connection() as conn:
+            try:
+                if conn.bucket_exists(bucket):
+                    objects = conn.list_objects(bucket, prefix=fnm, recursive=True)
+                    return objects
+            except Exception as e:
+                print(f"获取{bucket}/{fnm}失败: " + str(e))
+
+    def download_file(self,bucket,object_name):
+        with tempfile.NamedTemporaryFile(suffix='.mp4',dir=self.temp_file_path,delete=True) as temp_file:
+            with self.pool.connection() as conn:
+                conn.fget_object(bucket,object_name,temp_file.name)
+                return temp_file.name
+
+
+    def upload_file(self,bucket,object_name,fname):
+        with self.pool.connection() as conn:
+            conn.fput_object(bucket, object_name, fname)
+            return True
+
+
     def get_public_url(self, bucket, fnm):
         file_url = quote(f"/{bucket}/{fnm}")
         _url = f"{self.pool.public_url_prefix}{file_url}"
         return _url
+
 
     def get_presigned_url(self, bucket, fnm, expires):
         for attempt in range(3):

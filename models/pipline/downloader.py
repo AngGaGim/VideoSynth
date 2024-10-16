@@ -19,7 +19,7 @@ class DownloaderModel(db.Model):
     # 下载数
     video_numbers=db.Column(db.Integer, nullable=False,default=0)
     # 耗时
-    cost_time = db.Column(db.Numeric(10,2), nullable=False)
+    cost_time = db.Column(db.Integer, nullable=False)
     # 更新时间
     updated_at = db.Column(db.DateTime, nullable=False, server_default=db.text('CURRENT_TIMESTAMP(0)'))
     # 创建时间
