@@ -24,7 +24,7 @@ class GenerateTaskService:
             db.session.add(generator_task)
             db.session.commit()
         except Exception as e:
-            logging.info(e.args)
+            logging.exception(e.args)
         return generator_task
 
     @staticmethod
