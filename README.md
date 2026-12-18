@@ -39,7 +39,7 @@ flowchart TD
         describe --> index[(Elasticsearch 素材索引：中文描述向量和素材路径)]
     end
 
-    request[提交文案和语言] --> split[按中文句号拆分并创建任务]
+    request[提交文案] --> split[按中文句号拆分并创建任务]
     split --> vector[按文案顺序将当前分句原文转为向量]
 
     subgraph matching[逐句匹配素材]
@@ -55,7 +55,7 @@ flowchart TD
     save --> download[下载匹配片段]
     assets --> download
     save --> tts[生成旁白和字幕，英文模式先翻译]
-    download --> compose[按旁白时长调整画面，替换原声并烧录字幕]
+    download --> compose[按旁白时长调整画面，替换原声并合成字幕]
     tts --> compose
     compose --> merge[全部片段完成后拼接为 MP4]
     merge --> publish[上传到 MinIO，回写成片 URL]

@@ -91,9 +91,10 @@ class DownloaderService:
 
 
     def get_keyword_list(self):
+        # todo： 修改成调用聚合模型统一协议的写法
         client = OpenAI(
-            api_key=os.getenv('GENERATE_KEYWORD_API_KEY'),
-            base_url=os.getenv('GENERATE_KEYWORD_API_URL'),
+            api_key=generate_keyword_api_key,
+            base_url=generate_keyword_url,
         )
         completion = client.chat.completions.create(
             model="moonshot-v1-8k",
